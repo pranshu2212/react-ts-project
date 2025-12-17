@@ -1,27 +1,36 @@
 import { useEffect, useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
-import { API_URL } from "../api";
+import { useNavigate } from "react-router-dom";
+import { API_URL, authHeader } from "../api";
+import ItemCard from "../components/ItemCard";
 
 export default function Dashboard() {
   const [user, setUser] = useState<any>(null);
+  const [items, setItems] = useState<any[]>([]);
   const navigate = useNavigate();
 
-  const items = [
-    { id: 1, name: "PC", img: "/pc.jpg", desc: "High performance PC" },
-    { id: 2, name: "Laptop", img: "/laptop.jpg", desc: "Portable powerful laptop" },
-    { id: 3, name: "Mobile", img: "/mobile.jpg", desc: "Latest smartphone device" },
-    { id: 4, name: "Headphone", img: "/headphone.jpg", desc: "High quality sound" },
-  ];
+  useEffect(() => {
+    fetch(`${API_URL}/user`, { headers: authHeader() })
+      .then((r) => r.json())
+      .then(setUser);
+  }, []);
+
+  const loadItems = () => {
+    fetch(`${API_URL}/items`, { headers: authHeader() })
+      .then((r) => r.json())
+      .then(setItems);
+  };
 
   useEffect(() => {
-    fetch(`${API_URL}/user`, {
-      headers: {
-        Authorization: `Bearer ${localStorage.getItem("token")}`,
-      },
-    })
-      .then((res) => res.json())
-      .then((data) => setUser(data));
+    loadItems();
   }, []);
+
+  const deleteItem = async (id: number) => {
+    await fetch(`${API_URL}/items/${id}`, {
+      method: "DELETE",
+      headers: authHeader(),
+    });
+    loadItems();
+  };
 
   const logout = () => {
     localStorage.removeItem("token");
@@ -30,51 +39,65 @@ export default function Dashboard() {
 
   return (
     <div style={{ padding: "20px" }}>
-      <h2>Dashboard</h2>
+      <h2 style={{ textAlign: "center" }}>Dashboard</h2>
 
       {user ? (
         <>
-          <h3>Welcome, {user.name}</h3>
+          <h3 style={{ textAlign: "center" }}>Welcome, {user.name}</h3>
 
-          <button
-            onClick={logout}
+          <div style={{ textAlign: "center", marginBottom: "20px" }}>
+            <button
+              onClick={() => navigate("/add-item")}
+              style={{
+                padding: "10px 20px",
+                background: "#28a745",
+                color: "white",
+                border: "none",
+                borderRadius: "6px",
+                cursor: "pointer",
+              }}
+            >
+              + Add Item
+            </button>
+          </div>
+
+          {/* 🔴 GRID FIX HERE */}
+          <div
             style={{
-              padding: "8px 15px",
-              background: "red",
-              color: "white",
-              border: "none",
-              cursor: "pointer",
-              marginBottom: "20px",
+              display: "grid",
+              gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+              gap: "30px",
+              maxWidth: "900px",
+              margin: "0 auto 40px",
             }}
           >
-            Logout
-          </button>
-
-          <div style={{ display: "flex", gap: "20px", flexWrap: "wrap" }}>
             {items.map((item) => (
-              <div
+              <ItemCard
                 key={item.id}
-                style={{
-                  border: "1px solid #ccc",
-                  width: "200px",
-                  padding: "10px",
-                  borderRadius: "6px",
-                }}
-              >
-                <img
-                  src={item.img}
-                  alt={item.name}
-                  style={{ width: "100%", height: "120px", objectFit: "cover" }}
-                />
-                <h4>{item.name}</h4>
-                <p>{item.desc}</p>
-                <Link to={`/item/${item.id}`}>View Details</Link>
-              </div>
+                item={item}
+                onDelete={deleteItem}
+              />
             ))}
+          </div>
+
+          <div style={{ textAlign: "center" }}>
+            <button
+              onClick={logout}
+              style={{
+                padding: "10px 20px",
+                background: "#d9534f",
+                color: "white",
+                border: "none",
+                borderRadius: "6px",
+                cursor: "pointer",
+              }}
+            >
+              Logout
+            </button>
           </div>
         </>
       ) : (
-        <p>Loading...</p>
+        <p style={{ textAlign: "center" }}>Loading...</p>
       )}
     </div>
   );
