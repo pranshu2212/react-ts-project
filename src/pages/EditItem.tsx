@@ -1,14 +1,15 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { API_URL, authHeader } from "../api";
+import { API_URL, apiFetch } from "../api";
 
 const IMG_BASE = "http://127.0.0.1:8000/storage/";
 
 export default function EditItem() {
-  const { id } = useParams();
+  const params = useParams();
+  const id = params.id;
   const navigate = useNavigate();
 
-  const [form, setForm] = useState<any>({
+  const [form, setForm] = useState({
     name: "",
     desc: "",
     price: "",
@@ -20,46 +21,58 @@ export default function EditItem() {
   const [image, setImage] = useState<File | null>(null);
   const [loading, setLoading] = useState(true);
 
-  /* -------- LOAD ITEM -------- */
+  /* 🚨 GUARD: id missing */
   useEffect(() => {
-    fetch(`${API_URL}/items/${id}`, {
-      headers: authHeader(),
-    })
+    if (!id) {
+      alert("Invalid item ID");
+      navigate("/dashboard");
+      return;
+    }
+
+    apiFetch(`${API_URL}/items/${id}`)
       .then((res) => res.json())
       .then((data) => {
-        setForm(data);
-        setLoading(false);
-      });
-  }, [id]);
+        const item = data.data ?? data;
 
-  /* -------- INPUT CHANGE -------- */
-  const handleChange = (
-    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
-  ) => {
+        setForm({
+          name: item.name || "",
+          desc: item.desc || "",
+          price: item.price || "",
+          discount: item.discount || "",
+          category: item.category || "",
+          img: item.img || "",
+        });
+
+        setLoading(false);
+      })
+      .catch(() => {
+        alert("Item not found");
+        navigate("/dashboard");
+      });
+  }, [id, navigate]);
+
+  const handleChange = (e: any) => {
     setForm({ ...form, [e.target.name]: e.target.value });
   };
 
-  /* -------- UPDATE ITEM -------- */
-  const updateItem = async (e: React.FormEvent) => {
+  const updateItem = async (e: any) => {
     e.preventDefault();
+
+    if (!id) return;
 
     const fd = new FormData();
     fd.append("name", form.name);
     fd.append("desc", form.desc);
     fd.append("price", form.price);
-    fd.append("discount", form.discount);
-    fd.append("category", form.category);
+    fd.append("discount", form.discount || "");
+    fd.append("category", form.category || "");
 
-    if (image) {
-      fd.append("img", image);
-    }
+    if (image) fd.append("img", image);
 
-    const res = await fetch(`${API_URL}/items/${id}`, {
-      method: "POST", // Laravel update route POST hai
-      headers: {
-        Authorization: `Bearer ${localStorage.getItem("token")}`,
-        Accept: "application/json",
-      },
+    fd.append("_method", "PUT");
+
+    const res = await apiFetch(`${API_URL}/items/${id}`, {
+      method: "POST",
       body: fd,
     });
 
@@ -72,118 +85,29 @@ export default function EditItem() {
     navigate("/dashboard");
   };
 
-  if (loading) return <p style={{ textAlign: "center" }}>Loading...</p>;
+  if (loading) return <p>Loading...</p>;
 
   const imageUrl = form.img
     ? IMG_BASE + form.img
     : "https://via.placeholder.com/400x250?text=No+Image";
 
   return (
-    <div style={container}>
+    <div style={{ maxWidth: "450px", margin: "40px auto" }}>
       <h2>Edit Item</h2>
 
-      <form onSubmit={updateItem} style={formStyle}>
-        <input
-          name="name"
-          placeholder="Item Name"
-          value={form.name}
-          onChange={handleChange}
-          required
-        />
+      <form onSubmit={updateItem} style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+        <input name="name" value={form.name} onChange={handleChange} required />
+        <textarea name="desc" value={form.desc} onChange={handleChange} required />
+        <input type="number" name="price" value={form.price} onChange={handleChange} required />
+        <input type="number" name="discount" value={form.discount} onChange={handleChange} />
+        <input name="category" value={form.category} onChange={handleChange} />
 
-        <textarea
-          name="desc"
-          placeholder="Description"
-          value={form.desc}
-          onChange={handleChange}
-          required
-        />
+        <img src={imageUrl} style={{ width: "100%", height: "220px", objectFit: "cover" }} />
 
-        <input
-          type="number"
-          name="price"
-          placeholder="Price"
-          value={form.price}
-          onChange={handleChange}
-          required
-        />
+        <input type="file" onChange={(e) => setImage(e.target.files?.[0] || null)} />
 
-        <input
-          type="number"
-          name="discount"
-          placeholder="Discount"
-          value={form.discount || ""}
-          onChange={handleChange}
-        />
-
-        <input
-          name="category"
-          placeholder="Category"
-          value={form.category || ""}
-          onChange={handleChange}
-        />
-
-        {/* CURRENT IMAGE */}
-        <img src={imageUrl} style={imageStyle} />
-
-        {/* NEW IMAGE */}
-        <input
-          type="file"
-          accept="image/*"
-          onChange={(e) => setImage(e.target.files?.[0] || null)}
-        />
-
-        <div style={actions}>
-          <button type="submit" style={btn("#0d6efd")}>
-            Update
-          </button>
-
-          <button
-            type="button"
-            style={btn("#6c757d")}
-            onClick={() => navigate(-1)}
-          >
-            Cancel
-          </button>
-        </div>
+        <button type="submit">Update</button>
       </form>
     </div>
   );
 }
-
-/* ---------------- STYLES ---------------- */
-
-const container = {
-  maxWidth: "450px",
-  margin: "40px auto",
-};
-
-const formStyle = {
-  display: "flex",
-  flexDirection: "column" as const,
-  gap: "10px",
-};
-
-const imageStyle = {
-  width: "100%",
-  height: "220px",
-  objectFit: "cover" as const,
-  borderRadius: "8px",
-  marginTop: "10px",
-};
-
-const actions = {
-  display: "flex",
-  gap: "10px",
-  marginTop: "10px",
-};
-
-const btn = (bg: string) => ({
-  flex: 1,
-  padding: "10px",
-  background: bg,
-  color: "#fff",
-  border: "none",
-  borderRadius: "6px",
-  cursor: "pointer",
-});

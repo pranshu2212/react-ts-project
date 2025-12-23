@@ -1,8 +1,21 @@
 import { useNavigate } from "react-router-dom";
 
+/* ---------- TYPES ---------- */
+type Item = {
+  id: number;
+  name: string;
+  price: number;
+  img?: string | null;
+};
+
+type ItemCardProps = {
+  item: Item;
+  onDelete: (id: number) => void;
+};
+
 const IMG_BASE = "http://127.0.0.1:8000/storage/";
 
-export default function ItemCard({ item, onDelete }: any) {
+export default function ItemCard({ item, onDelete }: ItemCardProps) {
   const navigate = useNavigate();
 
   const imageUrl = item.img
@@ -24,13 +37,24 @@ export default function ItemCard({ item, onDelete }: any) {
         <p style={price}>₹ {item.price}</p>
 
         <div style={actions}>
-          <button style={btn("#0d6efd")} onClick={() => navigate(`/item/${item.id}`)}>
+          <button
+            style={btn("#0d6efd")}
+            onClick={() => navigate(`/item/${item.id}`)}
+          >
             View
           </button>
-          <button style={btn("#f0ad4e")} onClick={() => navigate(`/edit/${item.id}`)}>
+
+          <button
+            style={btn("#f0ad4e")}
+            onClick={() => navigate(`/edit/${item.id}`)}
+          >
             Edit
           </button>
-          <button style={btn("#dc3545")} onClick={handleDelete}>
+
+          <button
+            style={btn("#dc3545")}
+            onClick={handleDelete}
+          >
             Delete
           </button>
         </div>
